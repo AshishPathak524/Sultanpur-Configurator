@@ -2,11 +2,95 @@ import socket
 import json
 import os
 from tkinter import Tk, filedialog
-from colorama import Fore, Style, init
+from colorama import Fore, Back, Style, init
 import time
 
 # Initialize colorama
-init()
+init(autoreset=False)
+
+# ── Visual helpers ─────────────────────────────────────────────────────────────
+
+_W  = 66   # total banner width
+
+def _rule(char="─", color=Fore.CYAN):
+    print(color + char * _W + Style.RESET_ALL)
+
+def _banner():
+    os.system("cls" if os.name == "nt" else "clear")
+    lines = [
+        "  ██████╗ ██╗██╗   ██╗███████╗██████╗ ████████╗   ██╗  ██╗",
+        "  ██╔══██╗██║██║   ██║██╔════╝██╔══██╗╚══██╔══╝   ╚██╗██╔╝",
+        "  ██║  ██║██║██║   ██║█████╗  ██████╔╝   ██║        ╚███╔╝ ",
+        "  ██║  ██║██║╚██╗ ██╔╝██╔══╝  ██╔══██╗   ██║        ██╔██╗ ",
+        "  ██████╔╝██║ ╚████╔╝ ███████╗██║  ██║   ██║       ██╔╝ ██╗",
+        "  ╚═════╝ ╚═╝  ╚═══╝  ╚══════╝╚═╝  ╚═╝   ╚═╝       ╚═╝  ╚═╝",
+    ]
+    _rule("═", Fore.CYAN)
+    for line in lines:
+        print(Fore.CYAN + line + Style.RESET_ALL)
+    _rule("═", Fore.CYAN)
+    subtitle = "  CONFIG TOOL  v5"
+    padding = _W - len(subtitle) - 2
+    print(Fore.WHITE + " " + subtitle + " " * padding + Style.RESET_ALL)
+    _rule("─", Fore.CYAN)
+
+def _section(label):
+    label = f"  {label}  "
+    side = (_W - len(label)) // 2
+    print(Fore.YELLOW + Style.BRIGHT + "─" * side + label + "─" * (_W - side - len(label)) + Style.RESET_ALL)
+
+def _print_menu(connected_to=""):
+    _banner()
+    if connected_to:
+        print(Fore.GREEN + f"  ● Connected  →  {connected_to}" + Style.RESET_ALL)
+        _rule("─", Fore.CYAN)
+
+    _section("DIVERT-X")
+    items_dx = [
+        (1, "Set Parameter — Single"),
+        (2, "Set Parameters — All"),
+        (3, "Check Parameter — Single"),
+        (4, "Check Parameters — All"),
+        (5, "Health Check"),
+    ]
+    for k, v in items_dx:
+        print(Fore.GREEN + f"   {k:>2}.  {v}" + Style.RESET_ALL)
+
+    _section("DIVERT-X  MOTOR")
+    items_motor = [
+        (6,  "Set Motor Parameter — Single"),
+        (7,  "Set Motor Parameters — All"),
+        (8,  "Check Motor Parameter — Single"),
+        (9,  "Check Motor Parameters — All"),
+        (10, "Motor Health Check"),
+    ]
+    for k, v in items_motor:
+        print(Fore.CYAN + f"   {k:>2}.  {v}" + Style.RESET_ALL)
+
+    _section("CONVEYOR CARD")
+    items_conv = [
+        (11, "Set Parameter — Single"),
+        (12, "Set Parameters — All"),
+        (13, "Check Parameter — Single"),
+        (14, "Check Parameters — All"),
+        (15, "Health Check"),
+    ]
+    for k, v in items_conv:
+        print(Fore.MAGENTA + f"   {k:>2}.  {v}" + Style.RESET_ALL)
+
+    _section("FILE  OPERATIONS")
+    items_file = [
+        (16, "Configure Divert-X from Config File"),
+        (17, "Configure Motor Parameters from Config File"),
+        (18, "Download DivertX Config → JSON"),
+        (19, "Download Motor Config   → JSON"),
+    ]
+    for k, v in items_file:
+        print(Fore.YELLOW + f"   {k:>2}.  {v}" + Style.RESET_ALL)
+
+    _rule("─", Fore.CYAN)
+    print(Fore.RED + "   20.  Exit" + Style.RESET_ALL)
+    _rule("─", Fore.CYAN)
 
 # === Constants ===
 SELECTIONS = {
@@ -262,10 +346,10 @@ def connect_to_server(ip, port):
     try:
         sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         sock.connect((ip, port))
-        print(f"[✓] Connected to {ip}:{port}")
+        print(Fore.GREEN + f"  [✓] Connected to {ip}:{port}" + Style.RESET_ALL)
         return sock
     except Exception as e:
-        print(f"[x] Connection error: {e}")
+        print(Fore.RED + f"  [✗] Connection error: {e}" + Style.RESET_ALL)
         return None
 
 def send_can_command(sock, command):
@@ -2159,17 +2243,24 @@ def download_motor_config_to_file(sock):
 
 
 def main():
-    ip = input(Fore.CYAN + "Enter server IP: " + Style.RESET_ALL).strip()
+    _banner()
+    _rule("─", Fore.CYAN)
+    print(Fore.CYAN + Style.BRIGHT + "  CONNECTION SETUP" + Style.RESET_ALL)
+    _rule("─", Fore.CYAN)
+    ip = input(Fore.WHITE + "  Server IP   : " + Style.RESET_ALL).strip()
     while True:
         try:
-            port = int(input(Fore.CYAN + "Enter server port: " + Style.RESET_ALL).strip())
+            port = int(input(Fore.WHITE + "  Server Port : " + Style.RESET_ALL).strip())
             break
         except ValueError:
-            print(Fore.RED + "[x] Invalid port. Must be a number." + Style.RESET_ALL)
+            print(Fore.RED + "  [✗] Invalid port — must be a number." + Style.RESET_ALL)
 
+    print(Fore.YELLOW + f"\n  [→] Connecting to {ip}:{port} ..." + Style.RESET_ALL)
     sock = connect_to_server(ip, port)
     if not sock:
+        print(Fore.RED + "  [✗] Connection failed. Exiting." + Style.RESET_ALL)
         return
+    _rule("─", Fore.CYAN)
 
     # Command handlers for cmd_type from 0x01 to 0x24
     cmd_handlers = {
@@ -2614,12 +2705,10 @@ def main():
 
     try:
         while True:
-            print(Fore.YELLOW + "\nAvailable Commands:" + Style.RESET_ALL)
-            for key, val in SELECTIONS.items():
-                print(Fore.GREEN + f"{key}. {val}" + Style.RESET_ALL)
+            _print_menu(connected_to=f"{ip}:{port}")
 
             try:
-                selection = int(input(Fore.CYAN + "Choose an option: " + Style.RESET_ALL))
+                selection = int(input(Fore.WHITE + Style.BRIGHT + "\n  ❯ Select option: " + Style.RESET_ALL))
                 
                 # Handle the new configuration from file option
                 if selection == SELECTION_CONFIGURE_WITH_FILE:
@@ -2637,7 +2726,7 @@ def main():
                             print(Fore.RED + "[x] Failed to apply configuration" + Style.RESET_ALL)
                     continue
             except ValueError:
-                print(Fore.RED + "[x] Invalid selection. Choose a number." + Style.RESET_ALL)
+                print(Fore.RED + "  [✗] Invalid selection — enter a number." + Style.RESET_ALL)
                 continue
 
             if selection == SELECTION_SET_SINGLE_PARAM:
@@ -3110,7 +3199,9 @@ def main():
                     except Exception as e:
                         print(Fore.RED + f"[x] Error while checking {description}: {e}" + Style.RESET_ALL)
             elif selection == SELECTION_EXIT:
-                print(Fore.GREEN + "[✔] Exiting." + Style.RESET_ALL)
+                _rule("─", Fore.CYAN)
+                print(Fore.GREEN + "  [✓] Session ended. Goodbye." + Style.RESET_ALL)
+                _rule("─", Fore.CYAN)
                 break
             elif selection == SELECTION_CONFIGURE_MOTOR_WITH_FILE:
                 print(Fore.YELLOW + "\n[?] Select Motor Parameters Configuration File..." + Style.RESET_ALL)
@@ -3133,10 +3224,11 @@ def main():
                 print(Fore.RED + "[x] Unknown option. Try again." + Style.RESET_ALL)
 
     except KeyboardInterrupt:
-        print(Fore.RED + "\n[x] Interrupted by user." + Style.RESET_ALL)
+        print(Fore.RED + "\n  [✗] Interrupted by user." + Style.RESET_ALL)
     finally:
         sock.close()
-        print(Fore.GREEN + "[✓] Connection closed." + Style.RESET_ALL)
+        print(Fore.GREEN + "  [✓] Connection closed." + Style.RESET_ALL)
+        _rule("─", Fore.CYAN)
 
 
 if __name__ == "__main__":
