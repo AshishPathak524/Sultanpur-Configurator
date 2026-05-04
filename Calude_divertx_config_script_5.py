@@ -715,7 +715,13 @@ def parse_system_code(system_code):
             fw_val = int(additional_data[0:4], 16)
             major = (fw_val & 0xFF00) >> 8
             minor = fw_val & 0x00FF
-            print(f"{command_types.get(command_type, 'Unknown')}: {major}.{minor}")
+            fw_char = ""
+            if len(additional_data) >= 8:
+                try:
+                    fw_char = " - " + bytes.fromhex(additional_data[4:8]).decode('ascii', errors='ignore').rstrip('\x00')
+                except Exception:
+                    pass
+            print(f"{command_types.get(command_type, 'Unknown')}: {major}.{minor:02d}{fw_char}")
         elif command_type == "60":  # SCADA Request Topic
             print(f"{command_types.get(command_type, 'Unknown')}: {additional_data}")
         elif command_type == "61":  # SCADA Response Topic
@@ -852,7 +858,13 @@ def parse_system_code(system_code):
                 else:
                     if (command_type == str(CMD_CHECK_FIRMWARE_VERSION)):
                         firmware_version = int(additional_data[0:2], 16)
-                        print(f"{command_types.get(command_type, 'Unknown')}: {((firmware_version & 0xFF00)>> 8)}.{(firmware_version & 0x00FF)}")
+                        fw_char = ""
+                        if len(additional_data) >= 6:
+                            try:
+                                fw_char = " - " + bytes.fromhex(additional_data[2:6]).decode('ascii', errors='ignore').rstrip('\x00')
+                            except Exception:
+                                pass
+                        print(f"{command_types.get(command_type, 'Unknown')}: {((firmware_version & 0xFF00)>> 8)}.{(firmware_version & 0x00FF)}{fw_char}")
                     else:
                         print(f"{command_types[command_type]}: {int(additional_data, 16)}")
             else:
