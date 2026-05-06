@@ -29,7 +29,7 @@ def _banner():
     for line in lines:
         print(Fore.CYAN + line + Style.RESET_ALL)
     _rule("═", Fore.CYAN)
-    subtitle = "  CONFIG TOOL  v5"
+    subtitle = "  CONFIG TOOL  v6"
     padding = _W - len(subtitle) - 2
     print(Fore.WHITE + " " + subtitle + " " * padding + Style.RESET_ALL)
     _rule("─", Fore.CYAN)
@@ -38,6 +38,18 @@ def _section(label):
     label = f"  {label}  "
     side = (_W - len(label)) // 2
     print(Fore.YELLOW + Style.BRIGHT + "─" * side + label + "─" * (_W - side - len(label)) + Style.RESET_ALL)
+
+def _pause(msg="  Press  Enter  to  return  to  menu..."):
+    """Wait for the user to press Enter before clearing screen & showing menu."""
+    _rule("─", Fore.CYAN)
+    print(Fore.WHITE + Style.DIM + msg + Style.RESET_ALL)
+    input()
+
+def _done(msg="Operation complete"):
+    """Print a tidy completion banner."""
+    _rule("─", Fore.CYAN)
+    pad = (_W - len(msg) - 6) // 2
+    print(Fore.GREEN + Style.BRIGHT + " " * pad + f"[✓]  {msg}" + Style.RESET_ALL)
 
 def _print_menu(connected_to=""):
     _banner()
@@ -2945,6 +2957,8 @@ def main():
                     print(Fore.RED + "[x] No response received. The server might be busy or unresponsive." + Style.RESET_ALL)
                 except Exception as e:
                     print(Fore.RED + f"[x] Error while receiving response: {e}" + Style.RESET_ALL)
+                else:
+                    _pause()
 
             elif selection == SELECTION_CHECK_ALL_PARAM:
                 decesion_type = CMD_TYPE_CHECK_POP_UP_CONFIG
@@ -2976,6 +2990,8 @@ def main():
                         print(Fore.RED + f"[x] No response received for {description}. The server might be busy or unresponsive." + Style.RESET_ALL)
                     except Exception as e:
                         print(Fore.RED + f"[x] Error while processing {description}: {e}" + Style.RESET_ALL)
+                _done("All parameters checked")
+                _pause()
             elif selection == SELECTION_SET_DIVERT_X_HEALTH_CHECK:
                 decesion_type = CMD_TYPE_HEALTH_CHECK
                 print(Fore.YELLOW + "\n[?] Divert-X Health Check..." + Style.RESET_ALL)
@@ -3014,7 +3030,8 @@ def main():
                         print(Fore.RED + f"[x] No response received for {description}. The server might be busy or unresponsive." + Style.RESET_ALL)
                     except Exception as e:
                         print(Fore.RED + f"[x] Error while processing {description}: {e}" + Style.RESET_ALL)
-
+                _done("Health check complete")
+                _pause()
 
             elif selection == SELECTION_SET_DIVERT_X_MOTOR_PARAM_SINGLE:
                 decesion_type = CMD_TYPE_SET_CONFIG
@@ -3097,6 +3114,8 @@ def main():
                             print(Fore.RED + "[x] Failed to parse JSON response." + Style.RESET_ALL)
                 except Exception as e:
                     print(Fore.RED + f"[x] Error: {e}" + Style.RESET_ALL)
+                else:
+                    _pause()
 
             elif selection == SELECTION_CHECK_DIVERT_X_MOTOR_PARAM_ALL:
                 decesion_type = CMD_TYPE_CHECK_CONFIG
@@ -3122,6 +3141,8 @@ def main():
                                 print(Fore.RED + f"[x] Failed to parse JSON for {description}" + Style.RESET_ALL)
                         except Exception as e:
                             print(Fore.RED + f"[x] Error while checking {description}: {e}" + Style.RESET_ALL)
+                _done("All motor parameters checked")
+                _pause()
             elif selection == SELECTION_SET_CONVEYOR_CARD_PARAM_SINGLE:
                 decesion_type = CMD_TYPE_SET_CONFIG
                 print(Fore.YELLOW + "\n[?] Available Config Commands:" + Style.RESET_ALL)
@@ -3186,6 +3207,8 @@ def main():
 
                 except Exception as e:
                     print(Fore.RED + f"[x] Error: {e}" + Style.RESET_ALL)
+                else:
+                    _pause()
             elif selection == SELECTION_CHECK_CONVEYOR_CARD_PARAM_ALL:
                 decesion_type = CMD_TYPE_CHECK_CONFIG
                 print(Fore.YELLOW + "\n[?] Checking all conveyor card parameters..." + Style.RESET_ALL)
@@ -3210,6 +3233,8 @@ def main():
 
                     except Exception as e:
                         print(Fore.RED + f"[x] Error while checking {description}: {e}" + Style.RESET_ALL)
+                _done("All conveyor card parameters checked")
+                _pause()
             elif selection == SELECTION_EXIT:
                 _rule("─", Fore.CYAN)
                 print(Fore.GREEN + "  [✓] Session ended. Goodbye." + Style.RESET_ALL)
@@ -3229,9 +3254,11 @@ def main():
             elif selection == SELECTION_DOWNLOAD_CONFIG:
                 print(Fore.YELLOW + "\n[?] Downloading DivertX configuration from device to JSON file..." + Style.RESET_ALL)
                 download_config_to_file(sock)
+                _pause()
             elif selection == SELECTION_DOWNLOAD_MOTOR_CONFIG:
                 print(Fore.YELLOW + "\n[?] Downloading Motor Parameters from device to JSON file..." + Style.RESET_ALL)
                 download_motor_config_to_file(sock)
+                _pause()
             else:
                 print(Fore.RED + "[x] Unknown option. Try again." + Style.RESET_ALL)
 
