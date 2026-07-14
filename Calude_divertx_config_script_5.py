@@ -8,101 +8,148 @@ import time
 # Initialize colorama
 init(autoreset=False)
 
-# ── Visual helpers ─────────────────────────────────────────────────────────────
+# ── Visual layer ─────────────────────────────────────────────────────────────
+import re as _re
+import shutil as _shutil
 
-_W  = 66   # total banner width
+def _term_width():
+    try:
+        return _shutil.get_terminal_size((80, 24)).columns
+    except Exception:
+        return 80
+
+_W     = max(62, min(78, _term_width()))     # total card width (incl. borders)
+_INNER = _W - 2                              # printable width between borders
+
+# Palette
+_ACCENT = Fore.CYAN
+_MUTE   = Fore.WHITE + Style.DIM
+_OK     = Fore.GREEN
+_WARN   = Fore.YELLOW
+_BAD    = Fore.RED
+
+_ANSI = _re.compile(r"\x1b\[[0-9;]*m")
+def _vis(s):
+    """Visible width of a string, ignoring ANSI colour codes."""
+    return len(_ANSI.sub("", s))
+
+def _clear():
+    os.system("cls" if os.name == "nt" else "clear")
 
 def _rule(char="─", color=Fore.CYAN):
     print(color + char * _W + Style.RESET_ALL)
 
-def _banner():
-    os.system("cls" if os.name == "nt" else "clear")
-    lines = [
-        "  ██████╗ ██╗██╗   ██╗███████╗██████╗ ████████╗   ██╗  ██╗",
-        "  ██╔══██╗██║██║   ██║██╔════╝██╔══██╗╚══██╔══╝   ╚██╗██╔╝",
-        "  ██║  ██║██║██║   ██║█████╗  ██████╔╝   ██║        ╚███╔╝ ",
-        "  ██║  ██║██║╚██╗ ██╔╝██╔══╝  ██╔══██╗   ██║        ██╔██╗ ",
-        "  ██████╔╝██║ ╚████╔╝ ███████╗██║  ██║   ██║       ██╔╝ ██╗",
-        "  ╚═════╝ ╚═╝  ╚═══╝  ╚══════╝╚═╝  ╚═╝   ╚═╝       ╚═╝  ╚═╝",
-    ]
-    _rule("═", Fore.CYAN)
-    for line in lines:
-        print(Fore.CYAN + line + Style.RESET_ALL)
-    _rule("═", Fore.CYAN)
-    subtitle = "  CONFIG TOOL  v6"
-    padding = _W - len(subtitle) - 2
-    print(Fore.WHITE + " " + subtitle + " " * padding + Style.RESET_ALL)
-    _rule("─", Fore.CYAN)
+# ── framed-card primitives ───────────────────────────────────────────────────
+def _edge(left, right, color=_ACCENT):
+    print(color + left + "─" * _INNER + right + Style.RESET_ALL)
 
-def _section(label):
-    label = f"  {label}  "
-    side = (_W - len(label)) // 2
-    print(Fore.YELLOW + Style.BRIGHT + "─" * side + label + "─" * (_W - side - len(label)) + Style.RESET_ALL)
+def _sep(color=_ACCENT):
+    print(color + "├" + "─" * _INNER + "┤" + Style.RESET_ALL)
 
-def _pause(msg="  Press  Enter  to  return  to  menu..."):
-    """Wait for the user to press Enter before clearing screen & showing menu."""
-    _rule("─", Fore.CYAN)
-    print(Fore.WHITE + Style.DIM + msg + Style.RESET_ALL)
-    input()
+def _row(text="", color=Fore.WHITE, indent=3):
+    body = " " * indent + text
+    pad  = max(0, _INNER - _vis(body))
+    print(_ACCENT + "│" + Style.RESET_ALL
+          + color + body + " " * pad + Style.RESET_ALL
+          + _ACCENT + "│" + Style.RESET_ALL)
+
+def _row_center(text="", color=Fore.WHITE):
+    left  = max(0, (_INNER - _vis(text)) // 2)
+    right = max(0, _INNER - _vis(text) - left)
+    print(_ACCENT + "│" + Style.RESET_ALL
+          + color + " " * left + text + " " * right + Style.RESET_ALL
+          + _ACCENT + "│" + Style.RESET_ALL)
+
+def _row_split(left_text, right_text, lcolor=Fore.WHITE, rcolor=Fore.WHITE, indent=3):
+    gap = max(1, _INNER - indent - _vis(left_text) - _vis(right_text) - 2)
+    print(_ACCENT + "│" + Style.RESET_ALL
+          + lcolor + " " * indent + left_text + Style.RESET_ALL
+          + " " * gap
+          + rcolor + right_text + Style.RESET_ALL
+          + "  " + _ACCENT + "│" + Style.RESET_ALL)
 
 def _done(msg="Operation complete"):
-    """Print a tidy completion banner."""
-    _rule("─", Fore.CYAN)
-    pad = (_W - len(msg) - 6) // 2
-    print(Fore.GREEN + Style.BRIGHT + " " * pad + f"[✓]  {msg}" + Style.RESET_ALL)
+    """Tidy success line (used outside the framed menu)."""
+    print()
+    print(_OK + Style.BRIGHT + "  ✓  " + msg + Style.RESET_ALL)
+
+def _pause(msg="Press Enter to return to the menu"):
+    """Wait for the user before the screen is cleared and the menu redrawn."""
+    print()
+    print(_MUTE + "  ↵  " + msg + " …" + Style.RESET_ALL)
+    input()
+
+_LOGO = [
+    "██████╗ ██╗██╗   ██╗███████╗██████╗ ████████╗   ██╗  ██╗",
+    "██╔══██╗██║██║   ██║██╔════╝██╔══██╗╚══██╔══╝   ╚██╗██╔╝",
+    "██║  ██║██║██║   ██║█████╗  ██████╔╝   ██║        ╚███╔╝ ",
+    "██║  ██║██║╚██╗ ██╔╝██╔══╝  ██╔══██╗   ██║        ██╔██╗ ",
+    "██████╔╝██║ ╚████╔╝ ███████╗██║  ██║   ██║       ██╔╝ ██╗",
+    "╚═════╝ ╚═╝  ╚═══╝  ╚══════╝╚═╝  ╚═╝   ╚═╝       ╚═╝  ╚═╝",
+]
+
+def _banner():
+    _clear()
+    _edge("╭", "╮")
+    _row_center("")
+    if _vis(_LOGO[0]) <= _INNER:
+        for ln in _LOGO:
+            _row_center(ln, _ACCENT + Style.BRIGHT)
+    else:
+        _row_center("D I V E R T · X", _ACCENT + Style.BRIGHT)
+    _row_center("")
+    _row_split("Divert-X Configuration Tool", "v6", _MUTE, _WARN + Style.BRIGHT)
+    _row_center("")
+    _edge("╰", "╯")
+
+def _section(label, color=_WARN):
+    _row("")
+    _row(label.upper(), color + Style.BRIGHT, indent=3)
 
 def _print_menu(connected_to=""):
     _banner()
+    _edge("╭", "╮")
     if connected_to:
-        print(Fore.GREEN + f"  ● Connected  →  {connected_to}" + Style.RESET_ALL)
-        _rule("─", Fore.CYAN)
-
-    _section("DIVERT-X")
-    items_dx = [
-        (1, "Set Parameter — Single"),
-        (2, "Set Parameters — All"),
-        (3, "Check Parameter — Single"),
-        (4, "Check Parameters — All"),
-        (5, "Health Check"),
+        _row_split("●  Connected", connected_to, _OK + Style.BRIGHT, Fore.WHITE)
+    else:
+        _row_split("○  Not connected", "—", _BAD + Style.BRIGHT, _MUTE)
+    _sep()
+    groups = [
+        ("Divert-X", _OK, [
+            (1, "Set Parameter — Single"),
+            (2, "Set Parameters — All"),
+            (3, "Check Parameter — Single"),
+            (4, "Check Parameters — All"),
+            (5, "Health Check"),
+        ]),
+        ("Divert-X Motor", _ACCENT, [
+            (6,  "Set Motor Parameter — Single"),
+            (7,  "Set Motor Parameters — All"),
+            (8,  "Check Motor Parameter — Single"),
+            (9,  "Check Motor Parameters — All"),
+            (10, "Motor Health Check"),
+        ]),
+        ("Conveyor Card", Fore.MAGENTA, [
+            (11, "Set Parameter — Single"),
+            (12, "Set Parameters — All"),
+            (13, "Check Parameter — Single"),
+            (14, "Check Parameters — All"),
+            (15, "Health Check"),
+        ]),
+        ("File Operations", _WARN, [
+            (16, "Configure Divert-X from Config File"),
+            (17, "Configure Motor Parameters from Config File"),
+            (18, "Download Divert-X Config  →  JSON"),
+            (19, "Download Motor Config  →  JSON"),
+        ]),
     ]
-    for k, v in items_dx:
-        print(Fore.GREEN + f"   {k:>2}.  {v}" + Style.RESET_ALL)
-
-    _section("DIVERT-X  MOTOR")
-    items_motor = [
-        (6,  "Set Motor Parameter — Single"),
-        (7,  "Set Motor Parameters — All"),
-        (8,  "Check Motor Parameter — Single"),
-        (9,  "Check Motor Parameters — All"),
-        (10, "Motor Health Check"),
-    ]
-    for k, v in items_motor:
-        print(Fore.CYAN + f"   {k:>2}.  {v}" + Style.RESET_ALL)
-
-    _section("CONVEYOR CARD")
-    items_conv = [
-        (11, "Set Parameter — Single"),
-        (12, "Set Parameters — All"),
-        (13, "Check Parameter — Single"),
-        (14, "Check Parameters — All"),
-        (15, "Health Check"),
-    ]
-    for k, v in items_conv:
-        print(Fore.MAGENTA + f"   {k:>2}.  {v}" + Style.RESET_ALL)
-
-    _section("FILE  OPERATIONS")
-    items_file = [
-        (16, "Configure Divert-X from Config File"),
-        (17, "Configure Motor Parameters from Config File"),
-        (18, "Download DivertX Config → JSON"),
-        (19, "Download Motor Config   → JSON"),
-    ]
-    for k, v in items_file:
-        print(Fore.YELLOW + f"   {k:>2}.  {v}" + Style.RESET_ALL)
-
-    _rule("─", Fore.CYAN)
-    print(Fore.RED + "   20.  Exit" + Style.RESET_ALL)
-    _rule("─", Fore.CYAN)
+    for title, color, items in groups:
+        _section(title, color)
+        for k, v in items:
+            _row(f"{k:>2}  ·  {v}", color, indent=5)
+    _sep()
+    _row(f"{20:>2}  ·  Exit", _BAD + Style.BRIGHT, indent=5)
+    _edge("╰", "╯")
 
 # === Constants ===
 SELECTIONS = {
@@ -159,73 +206,87 @@ CMD_TYPE_OUTPUT_PIN_CHECK		= 0x0D
 
 CMD_TYPE_CHECK_PARAM_RESPONSE	= 0x81
 
-CMD_CAN_IN_OUT_CONFIG			= 0x01
-CMD_TOTE_DEFAULT_OUT_CONFIG		= 0x02
-CMD_WCS_RETRY_COUNTS_CONFIG		= 0x03
-CMD_CONVEYOR_MODE_CONFIG		= 0x04
-CMD_S1_CAN_ID_CONFIG		    = 0x05
-CMD_S2_CAN_ID_CONFIG	        = 0x06
-CMD_S3_CAN_ID_CONFIG		    = 0x07
-CMD_S4_CAN_ID_CONFIG		    = 0x08
-CMD_DIVERT_X_MOTOR_CONTROL_CAN_ID_CONFIG		= 0x09
-
-CMD_BARCODE_1_PORT_CONFIG		= 0x0A
-CMD_BARCODE_2_PORT_CONFIG		= 0x0B
-CMD_BARCODE_3_PORT_CONFIG		= 0x0C
-CMD_BARCODE_4_PORT_CONFIG		= 0x0D
-CMD_PARALLEL_TRANSFER_CONFIG	= 0x0E
-CMD_TOTE_REJECTION_FLOW_CONFIG	= 0x0F
-CMD_URL_CONFIG					= 0x10
-CMD_DIVERT_X_IP_CONFIG			= 0x11
-CMD_DIVERT_X_SUBNET_CONFIG		= 0x12
-CMD_DIVERT_X_GATEWAY_CONFIG		= 0x13
-CMD_DEST_IP_CONFIG				= 0x14
-CMD_DEST_PORT_CONFIG			= 0x15
-CMD_ETH_MASTER_CONFIG			= 0x16
-CMD_RESET_POP_UP				= 0x17
-CMD_S1_CAN_GATEWAY			    = 0x18
-CMD_S2_CAN_GATEWAY			    = 0x19
-CMD_S3_CAN_GATEWAY				= 0x1A
-CMD_S4_CAN_GATEWAY			    = 0x1B
-CMD_DIVERT_X_MOTOR_CONTROL_GATEWAY			= 0x1C
-CMD_BARCODE_1_GATEWAY			= 0x1D
-CMD_BARCODE_2_GATEWAY			= 0x1E
-CMD_BARCODE_3_GATEWAY			= 0x1F
-CMD_BARCODE_4_GATEWAY			= 0x20
-CMD_POP_TYPE_CONFIG				= 0x21
-CMD_DEBUG_MODE_CONFIG			= 0x22
-CMD_DEBUG_DEVICE_IP_CONFIG				= 0x23
-CMD_DEBUG_DEVICE_PORT_CONFIG			= 0x24
-CMD_S1_REVERSE_CMD				= 0x25
-CMD_S2_REVERSE_CMD			    = 0x26
-CMD_S3_REVERSE_CMD				= 0x27
-CMD_S4_REVERSE_CMD			    = 0x28
-CMD_S1_SLUG_FREE_DELAY_TIME		= 0x29
-CMD_S2_SLUG_FREE_DELAY_TIME		= 0x2A
-CMD_S3_SLUG_FREE_DELAY_TIME		= 0x2B
-CMD_S4_SLUG_FREE_DELAY_TIME		= 0x2C
-CMD_TOTE_RETRY_TIME			    = 0x2D
-CMD_S1_TOTE_CENTRE_TIMEOUT	    = 0x2E
-CMD_S2_TOTE_CENTRE_TIMEOUT	    = 0x2F
-CMD_S3_TOTE_CENTRE_TIMEOUT	    = 0x30
-CMD_S4_TOTE_CENTRE_TIMEOUT	    = 0x31
-CMD_STORE_PARAMETER					= 0x32
-CMD_PLC_LOAD_PRESENCE_FEEDBACK_UPDATE_TIME		= 0x33
-CMD_ENABLE_TOTE_TRACKING				= 0x38
-CMD_SET_MQTT_BROKER_IP					= 0x37
-CMD_SET_MQTT_BROKER_PORT				= 0x39
-CMD_SET_REQUEST_TOPIC					= 0x3A
-CMD_SET_RESPONSE_TOPIC					= 0x3B
-CMD_SET_SCADA_REQUEST_TOPIC				= 0x3C
-CMD_SET_SCADA_RESPONSE_TOPIC			= 0x3D
-CMD_S1_ALT_OUT_DIR_CONFIG				= 0x3E
-CMD_S2_ALT_OUT_DIR_CONFIG				= 0x3F
-CMD_S3_ALT_OUT_DIR_CONFIG				= 0x40
-CMD_S4_ALT_OUT_DIR_CONFIG				= 0x41
-CMD_FORCE_DIV_TIMEOUT_CONFIG			= 0x42
-CMD_FORCE_DIV_ENABLE_CONFIG				= 0x43
-CMD_ETHERNET_LOG_PORT					= 0x34
-CMD_FW_VERSION_CONFIG					= 0x35
+CMD_CAN_IN_OUT_CONFIG                       = 0x01
+CMD_TOTE_DEFAULT_OUT_CONFIG                 = 0x02
+CMD_WCS_RETRY_COUNTS_CONFIG                 = 0x03
+CMD_CONVEYOR_MODE_CONFIG                    = 0x04
+CMD_S1_CAN_ID_CONFIG                        = 0x05
+CMD_S2_CAN_ID_CONFIG                        = 0x06
+CMD_S3_CAN_ID_CONFIG                        = 0x07
+CMD_S4_CAN_ID_CONFIG                        = 0x08
+CMD_DIVERT_X_MOTOR_CONTROL_CAN_ID_CONFIG    = 0x09
+CMD_BARCODE_1_PORT_CONFIG                   = 0x0A
+CMD_BARCODE_2_PORT_CONFIG                   = 0x0B
+CMD_BARCODE_3_PORT_CONFIG                   = 0x0C
+CMD_BARCODE_4_PORT_CONFIG                   = 0x0D
+CMD_PARALLEL_TRANSFER_CONFIG                = 0x0E
+CMD_TOTE_REJECTION_FLOW_CONFIG              = 0x0F
+CMD_URL_CONFIG                              = 0x10
+CMD_DIVERT_X_IP_CONFIG                      = 0x11
+CMD_DIVERT_X_SUBNET_CONFIG                  = 0x12
+CMD_DIVERT_X_GATEWAY_CONFIG                 = 0x13
+CMD_DEST_IP_CONFIG                          = 0x14
+CMD_DEST_PORT_CONFIG                        = 0x15
+CMD_ETH_MASTER_CONFIG                       = 0x16
+CMD_RESET_POP_UP                            = 0x17
+CMD_S1_CAN_GATEWAY                          = 0x18
+CMD_S2_CAN_GATEWAY                          = 0x19
+CMD_S3_CAN_GATEWAY                          = 0x1A
+CMD_S4_CAN_GATEWAY                          = 0x1B
+CMD_DIVERT_X_MOTOR_CONTROL_GATEWAY          = 0x1C
+CMD_BARCODE_1_GATEWAY                       = 0x1D
+CMD_BARCODE_2_GATEWAY                       = 0x1E
+CMD_BARCODE_3_GATEWAY                       = 0x1F
+CMD_BARCODE_4_GATEWAY                       = 0x20
+CMD_POP_TYPE_CONFIG                         = 0x21
+CMD_DEBUG_MODE_CONFIG                       = 0x22
+CMD_DEBUG_DEVICE_IP_CONFIG                  = 0x23
+CMD_DEBUG_DEVICE_PORT_CONFIG                = 0x24
+CMD_S1_REVERSE_CMD                          = 0x25
+CMD_S2_REVERSE_CMD                          = 0x26
+CMD_S3_REVERSE_CMD                          = 0x27
+CMD_S4_REVERSE_CMD                          = 0x28
+CMD_S1_SLUG_FREE_DELAY_TIME                 = 0x29
+CMD_S2_SLUG_FREE_DELAY_TIME                 = 0x2A
+CMD_S3_SLUG_FREE_DELAY_TIME                 = 0x2B
+CMD_S4_SLUG_FREE_DELAY_TIME                 = 0x2C
+CMD_TOTE_RETRY_TIME                         = 0x2D
+CMD_S1_TOTE_CENTRE_TIMEOUT                  = 0x2E
+CMD_S2_TOTE_CENTRE_TIMEOUT                  = 0x2F
+CMD_S3_TOTE_CENTRE_TIMEOUT                  = 0x30
+CMD_S4_TOTE_CENTRE_TIMEOUT                  = 0x31
+CMD_STORE_PARAMETER                         = 0x32
+CMD_PLC_LOAD_PRESENCE_FEEDBACK_UPDATE_TIME  = 0x33
+CMD_ETHERNET_LOG_PORT                       = 0x34
+CMD_FW_VERSION_CONFIG                       = 0x35
+# 0x36 reserved / unused
+CMD_SET_MQTT_BROKER_IP                      = 0x37
+CMD_ENABLE_TOTE_TRACKING                    = 0x38
+CMD_SET_MQTT_BROKER_PORT                    = 0x39
+CMD_SET_REQUEST_TOPIC                       = 0x3A
+CMD_SET_RESPONSE_TOPIC                      = 0x3B
+CMD_SET_SCADA_REQUEST_TOPIC                 = 0x3C
+CMD_SET_SCADA_RESPONSE_TOPIC                = 0x3D
+CMD_S1_ALT_OUT_DIR_CONFIG                   = 0x3E
+CMD_S2_ALT_OUT_DIR_CONFIG                   = 0x3F
+CMD_S3_ALT_OUT_DIR_CONFIG                   = 0x40
+CMD_S4_ALT_OUT_DIR_CONFIG                   = 0x41
+CMD_FORCE_DIV_TIMEOUT_CONFIG                = 0x42
+CMD_FORCE_DIV_ENABLE_CONFIG                 = 0x43
+CMD_S1_INPUT_RATIO_CONFIG                   = 0x44
+CMD_S2_INPUT_RATIO_CONFIG                   = 0x45
+CMD_S3_INPUT_RATIO_CONFIG                   = 0x46
+CMD_S4_INPUT_RATIO_CONFIG                   = 0x47
+CMD_S1_INRATIO_TIMER_CONFIG                 = 0x48
+CMD_S2_INRATIO_TIMER_CONFIG                 = 0x49
+CMD_S3_INRATIO_TIMER_CONFIG                 = 0x4A
+CMD_S4_INRATIO_TIMER_CONFIG                 = 0x4B
+CMD_S1_DEVICE_TYPE_CONFIG                   = 0x4C
+CMD_S2_DEVICE_TYPE_CONFIG                   = 0x4D
+CMD_S3_DEVICE_TYPE_CONFIG                   = 0x4E
+CMD_S4_DEVICE_TYPE_CONFIG                   = 0x4F
+CMD_POP_CTRL_DEVICE_TYPE_CONFIG             = 0x50   # check only (Pop-Up Ctrl is always AT Card)
+CMD_DIVERTX_TAG_CONFIG                      = 0x51   # WES tag (4 ASCII decimal digits, 1-9999)
 
 RESP_TYPE_POP_CHECK_RESPONSE	= 0x8A
 RESP_TYPE_HEALTH_CHECK			= 0x8B
@@ -647,6 +708,20 @@ def parse_system_code(system_code):
             "65": "S4 Alt Out Direction",
             "66": "Force Diversion Timeout",
             "67": "Force Diversion Enable",
+            "68": "S1 Input Ratio",
+            "69": "S2 Input Ratio",
+            "70": "S3 Input Ratio",
+            "71": "S4 Input Ratio",
+            "72": "S1 In-Ratio Timer",
+            "73": "S2 In-Ratio Timer",
+            "74": "S3 In-Ratio Timer",
+            "75": "S4 In-Ratio Timer",
+            "76": "S1 Device Type",
+            "77": "S2 Device Type",
+            "78": "S3 Device Type",
+            "79": "S4 Device Type",
+            "80": "Pop-Up Control Device Type",
+            "81": "Divert-X Tag Number",
         }
 
         # Interpret additional data
@@ -676,7 +751,8 @@ def parse_system_code(system_code):
             for i, char in enumerate(additional_data):
                 print(f"{command_types.get(command_type, 'Unknown')}: {flow_map.get(char, 'Unknown')}")
         elif command_type == "16":  # URL
-            print(f"URL: {additional_data}")
+            url_clean = "".join(ch for ch in additional_data if 32 <= ord(ch) < 127)
+            print(f"URL: {url_clean if url_clean else '(not set)'}")
         elif command_type in ["17", "18", "19", "20", "35"]:  # IP/Subnet/Gateway/Destination IP/Debug Device IP
             ip_parts = [str(int(additional_data[i:i+2], 16)) for i in range(0, len(additional_data), 2)]
             print(f"{command_types.get(command_type)}: {'.'.join(ip_parts)}")
@@ -749,6 +825,18 @@ def parse_system_code(system_code):
         elif command_type == "67":  # Force Diversion Enable
             enable_map = {"0": "Disable", "1": "Enable"}
             print(f"{command_types.get(command_type, 'Unknown')}: {enable_map.get(str(int(additional_data, 16)), 'Unknown')}")
+        elif command_type in ["68", "69", "70", "71"]:  # S1-S4 Input Ratio
+            print(f"{command_types.get(command_type, 'Unknown')}: {int(additional_data, 16)}")
+        elif command_type in ["72", "73", "74", "75"]:  # S1-S4 In-Ratio Timer (ms)
+            print(f"{command_types.get(command_type, 'Unknown')}: {int(additional_data, 16)} ms")
+        elif command_type in ["76", "77", "78", "79", "80"]:  # S1-S4 + Pop-Up Ctrl Device Type
+            device_map = {"0": "None", "1": "AT Card", "2": "RollX"}
+            print(f"{command_types.get(command_type, 'Unknown')}: {device_map.get(str(int(additional_data, 16)), str(int(additional_data, 16)))}")
+        elif command_type == "81":  # Divert-X Tag Number (decimal read-back, %04u)
+            try:
+                print(f"{command_types.get(command_type, 'Unknown')}: {int(str(additional_data).strip())}")
+            except Exception:
+                print(f"{command_types.get(command_type, 'Unknown')}: {additional_data}")
         else:
             print(f"[x] Unknown command type: {command_type}")
     elif response_type == f"{CMD_TYPE_CHECK_PARAM_RESPONSE:02X}":
@@ -1045,7 +1133,14 @@ def apply_config(sock, config):
             ('PLCLoadPresenceFeedbackUpdateTime', 'PLC Load Presence Feedback Update Time')
         ]),
         ('Debug Settings', [('Debug', '')]),
-        ('Reverse Commands', [('ReverseCommand', '')])
+        ('Reverse Commands', [('ReverseCommand', '')]),
+        ('Multi-Lane / Device', [
+            ('InputRatio', 'Input Ratio'),
+            ('InRatioTimer', 'In-Ratio Timer (ms)'),
+            ('DeviceType', 'Device Type'),
+            ('DivertXTag', ''),
+            ('EthernetLogPort', '')
+        ])
     ]
 
     # Print each section with proper formatting
@@ -1601,6 +1696,79 @@ def apply_config(sock, config):
         send_can_command(sock, cmd_fde)
         time.sleep(0.2)
 
+    # --- Ethernet Log Port (0x34) ---
+    eth_log_port = config.get('EthernetLogPort')
+    if eth_log_port is not None:
+        try:
+            elp = int(eth_log_port)
+            if 1 <= elp <= 65535:
+                cmd_elp = f"00000A34{elp:04X}"
+                print(Fore.BLUE + f"[CMD]  {cmd_elp} (Ethernet Log Port: {elp})" + Style.RESET_ALL)
+                send_can_command(sock, cmd_elp)
+                time.sleep(0.2)
+        except Exception:
+            pass
+
+    # --- Input Ratio (0x44-0x47) ---
+    input_ratio_cfg = config.get('InputRatio', {})
+    for key, opcode in [('S1', '00000A44'), ('S2', '00000A45'), ('S3', '00000A46'), ('S4', '00000A47')]:
+        val = input_ratio_cfg.get(key)
+        if val is None:
+            continue
+        try:
+            iv = max(0, min(25, int(val)))
+            cmd = f"{opcode}{iv:04X}"
+            print(Fore.BLUE + f"[CMD]  {cmd} (Input Ratio {key}: {iv})" + Style.RESET_ALL)
+            send_can_command(sock, cmd)
+            time.sleep(0.2)
+        except Exception:
+            pass
+
+    # --- In-Ratio Timer (0x48-0x4B), ms ---
+    inratio_timer_cfg = config.get('InRatioTimer', {})
+    for key, opcode in [('S1', '00000A48'), ('S2', '00000A49'), ('S3', '00000A4A'), ('S4', '00000A4B')]:
+        val = inratio_timer_cfg.get(key)
+        if val is None:
+            continue
+        try:
+            tv = max(50, min(5000, int(str(val).lower().replace('ms', '').strip())))
+            cmd = f"{opcode}{tv:04X}"
+            print(Fore.BLUE + f"[CMD]  {cmd} (In-Ratio Timer {key}: {tv} ms)" + Style.RESET_ALL)
+            send_can_command(sock, cmd)
+            time.sleep(0.2)
+        except Exception:
+            pass
+
+    # --- Device Type (0x4C-0x4F): 0=None 1=AT Card 2=RollX ---
+    device_type_cfg = config.get('DeviceType', {})
+    dtype_map = {'NONE': 0, 'AT CARD': 1, 'AT_CARD': 1, 'ROLLX': 2}
+    for key, opcode in [('S1', '00000A4C'), ('S2', '00000A4D'), ('S3', '00000A4E'), ('S4', '00000A4F')]:
+        val = device_type_cfg.get(key)
+        if val is None:
+            continue
+        try:
+            dv = dtype_map.get(str(val).upper().strip(), None)
+            if dv is None:
+                dv = max(0, min(2, int(val)))
+            cmd = f"{opcode}{dv:04X}"
+            print(Fore.BLUE + f"[CMD]  {cmd} (Device Type {key}: {val})" + Style.RESET_ALL)
+            send_can_command(sock, cmd)
+            time.sleep(0.2)
+        except Exception:
+            pass
+
+    # --- Divert-X Tag Number (0x51): 4 ASCII DECIMAL digits (NOT hex) ---
+    divertx_tag = config.get('DivertXTag')
+    if divertx_tag is not None:
+        try:
+            tag = max(1, min(9999, int(divertx_tag)))
+            cmd_tag = f"00000A51{tag:04d}"   # decimal, matches firmware digit-by-digit parse
+            print(Fore.BLUE + f"[CMD]  {cmd_tag} (Divert-X Tag Number: {tag})" + Style.RESET_ALL)
+            send_can_command(sock, cmd_tag)
+            time.sleep(0.2)
+        except Exception:
+            pass
+
     # --- StoreParameter ---
     store_param = config.get('StoreParameter')
     if store_param is not None:
@@ -1741,7 +1909,7 @@ def download_config_to_file(sock):
             command = generate_command_with_flexibility(0, 0, None, cmd_type, CMD_TYPE_CHECK_POP_UP_CONFIG)
             send_can_command(sock, command)
             sock.settimeout(5)
-            response = sock.recv(1024).decode("utf-8").strip()
+            response = sock.recv(1024).decode("utf-8", errors="replace").strip()
             response_data = json.loads(response)
             system_code = response_data.get("SYSTEM_CODE", "")
             if len(system_code) >= 8:
@@ -2143,6 +2311,59 @@ def download_config_to_file(sock):
     if force_div:
         config["ForceDiversion"] = force_div
 
+    # --- Input Ratio (0x44-0x47) ---
+    input_ratio = {}
+    for cmd, key in [(CMD_S1_INPUT_RATIO_CONFIG, "S1"), (CMD_S2_INPUT_RATIO_CONFIG, "S2"),
+                     (CMD_S3_INPUT_RATIO_CONFIG, "S3"), (CMD_S4_INPUT_RATIO_CONFIG, "S4")]:
+        data = check_param(cmd)
+        if data is not None:
+            try:
+                input_ratio[key] = int(data, 16)
+            except Exception:
+                pass
+        time.sleep(0.2)
+    if input_ratio:
+        config["InputRatio"] = input_ratio
+
+    # --- In-Ratio Timer (0x48-0x4B), ms ---
+    inratio_timer = {}
+    for cmd, key in [(CMD_S1_INRATIO_TIMER_CONFIG, "S1"), (CMD_S2_INRATIO_TIMER_CONFIG, "S2"),
+                     (CMD_S3_INRATIO_TIMER_CONFIG, "S3"), (CMD_S4_INRATIO_TIMER_CONFIG, "S4")]:
+        data = check_param(cmd)
+        if data is not None:
+            try:
+                inratio_timer[key] = int(data, 16)
+            except Exception:
+                pass
+        time.sleep(0.2)
+    if inratio_timer:
+        config["InRatioTimer"] = inratio_timer
+
+    # --- Device Type (0x4C-0x4F + Pop-Up Ctrl 0x50): 0=None 1=AT Card 2=RollX ---
+    dtype_name = {0: "None", 1: "AT Card", 2: "RollX"}
+    device_type = {}
+    for cmd, key in [(CMD_S1_DEVICE_TYPE_CONFIG, "S1"), (CMD_S2_DEVICE_TYPE_CONFIG, "S2"),
+                     (CMD_S3_DEVICE_TYPE_CONFIG, "S3"), (CMD_S4_DEVICE_TYPE_CONFIG, "S4"),
+                     (CMD_POP_CTRL_DEVICE_TYPE_CONFIG, "PopUpControl")]:
+        data = check_param(cmd)
+        if data is not None:
+            try:
+                device_type[key] = dtype_name.get(int(data, 16), str(int(data, 16)))
+            except Exception:
+                pass
+        time.sleep(0.2)
+    if device_type:
+        config["DeviceType"] = device_type
+
+    # --- Divert-X Tag Number (0x51): read-back is DECIMAL (%04u), parse base-10 ---
+    data = check_param(CMD_DIVERTX_TAG_CONFIG)
+    if data is not None:
+        try:
+            config["DivertXTag"] = int(str(data).strip())
+        except Exception:
+            pass
+    time.sleep(0.2)
+
     # ── Save to file via file dialog ──────────────────────────────────────────
     print(Fore.GREEN + "\n[✓] Configuration downloaded. Choose where to save the file..." + Style.RESET_ALL)
     try:
@@ -2212,7 +2433,7 @@ def download_motor_config_to_file(sock):
                 command = generate_command_with_flexibility(conveyor_side, motor_type_id, None, cmd_type, CMD_TYPE_CHECK_CONFIG)
                 send_can_command(sock, command)
                 sock.settimeout(5)
-                response = sock.recv(1024).decode("utf-8").strip()
+                response = sock.recv(1024).decode("utf-8", errors="replace").strip()
                 try:
                     response_data = json.loads(response)
                     system_code = response_data.get("SYSTEM_CODE", "")
@@ -2268,13 +2489,14 @@ def download_motor_config_to_file(sock):
 
 def main():
     _banner()
-    _rule("─", Fore.CYAN)
-    print(Fore.CYAN + Style.BRIGHT + "  CONNECTION SETUP" + Style.RESET_ALL)
-    _rule("─", Fore.CYAN)
-    ip = input(Fore.WHITE + "  Server IP   : " + Style.RESET_ALL).strip()
+    _edge("╭", "╮")
+    _row("CONNECTION SETUP", _ACCENT + Style.BRIGHT)
+    _edge("╰", "╯")
+    print()
+    ip = input(Fore.WHITE + "  Server IP    " + _MUTE + "›  " + Style.RESET_ALL).strip()
     while True:
         try:
-            port = int(input(Fore.WHITE + "  Server Port : " + Style.RESET_ALL).strip())
+            port = int(input(Fore.WHITE + "  Server Port  " + _MUTE + "›  " + Style.RESET_ALL).strip())
             break
         except ValueError:
             print(Fore.RED + "  [✗] Invalid port — must be a number." + Style.RESET_ALL)
@@ -2391,8 +2613,8 @@ def main():
         ),
         CMD_POP_TYPE_CONFIG: lambda: get_validated_input(
             "Enter Pop Up Type (1: Ninety Degree, 2: Diverter Left, 3: Diverter Right, 4: Gateway): ",
-            valid_range=range(0, 5)
-        ),
+            valid_range=range(0, 5)          # <-- allows 0
+        ),  
         CMD_DEBUG_MODE_CONFIG: lambda: get_validated_input(
             "Enter Debug Mode (0: Disable, 1: UART, 3: Ethernet): ",
             valid_range=[0, 1, 3]
@@ -2480,20 +2702,20 @@ def main():
         CMD_SET_SCADA_REQUEST_TOPIC: lambda: input("Enter MQTT SCADA Request Topic: ").strip(),
         CMD_SET_SCADA_RESPONSE_TOPIC: lambda: input("Enter MQTT SCADA Response Topic: ").strip(),
         CMD_S1_ALT_OUT_DIR_CONFIG: lambda: get_validated_input(
-            "Enter S1 Alt Out Direction (0: None, 1: Out, 2: In): ",
-            valid_range=range(0, 3)
+            "Enter S1 Alt Out Direction (dest 0: None, 1: S1, 2: S2, 3: S3, 4: S4): ",
+            valid_range=range(0, 5)
         ),
         CMD_S2_ALT_OUT_DIR_CONFIG: lambda: get_validated_input(
-            "Enter S2 Alt Out Direction (0: None, 1: Out, 2: In): ",
-            valid_range=range(0, 3)
+            "Enter S2 Alt Out Direction (dest 0: None, 1: S1, 2: S2, 3: S3, 4: S4): ",
+            valid_range=range(0, 5)
         ),
         CMD_S3_ALT_OUT_DIR_CONFIG: lambda: get_validated_input(
-            "Enter S3 Alt Out Direction (0: None, 1: Out, 2: In): ",
-            valid_range=range(0, 3)
+            "Enter S3 Alt Out Direction (dest 0: None, 1: S1, 2: S2, 3: S3, 4: S4): ",
+            valid_range=range(0, 5)
         ),
         CMD_S4_ALT_OUT_DIR_CONFIG: lambda: get_validated_input(
-            "Enter S4 Alt Out Direction (0: None, 1: Out, 2: In): ",
-            valid_range=range(0, 3)
+            "Enter S4 Alt Out Direction (dest 0: None, 1: S1, 2: S2, 3: S3, 4: S4): ",
+            valid_range=range(0, 5)
         ),
         CMD_FORCE_DIV_TIMEOUT_CONFIG: lambda: get_validated_input(
             "Enter Force Diversion Timeout (0 : 65535) ms: ",
@@ -2503,6 +2725,32 @@ def main():
             "Enter Force Diversion Enable (0: Disable, 1: Enable): ",
             valid_range=[0, 1]
         ),
+        CMD_S1_INPUT_RATIO_CONFIG: lambda: get_validated_input(
+            "Enter S1 Input Ratio (0 : 25): ", valid_range=range(0, 26)),
+        CMD_S2_INPUT_RATIO_CONFIG: lambda: get_validated_input(
+            "Enter S2 Input Ratio (0 : 25): ", valid_range=range(0, 26)),
+        CMD_S3_INPUT_RATIO_CONFIG: lambda: get_validated_input(
+            "Enter S3 Input Ratio (0 : 25): ", valid_range=range(0, 26)),
+        CMD_S4_INPUT_RATIO_CONFIG: lambda: get_validated_input(
+            "Enter S4 Input Ratio (0 : 25): ", valid_range=range(0, 26)),
+        CMD_S1_INRATIO_TIMER_CONFIG: lambda: get_validated_input(
+            "Enter S1 In-Ratio Timer (50 : 5000) ms: ", valid_range=range(50, 5001)),
+        CMD_S2_INRATIO_TIMER_CONFIG: lambda: get_validated_input(
+            "Enter S2 In-Ratio Timer (50 : 5000) ms: ", valid_range=range(50, 5001)),
+        CMD_S3_INRATIO_TIMER_CONFIG: lambda: get_validated_input(
+            "Enter S3 In-Ratio Timer (50 : 5000) ms: ", valid_range=range(50, 5001)),
+        CMD_S4_INRATIO_TIMER_CONFIG: lambda: get_validated_input(
+            "Enter S4 In-Ratio Timer (50 : 5000) ms: ", valid_range=range(50, 5001)),
+        CMD_S1_DEVICE_TYPE_CONFIG: lambda: get_validated_input(
+            "Enter S1 Device Type (0: None, 1: AT Card, 2: RollX): ", valid_range=range(0, 3)),
+        CMD_S2_DEVICE_TYPE_CONFIG: lambda: get_validated_input(
+            "Enter S2 Device Type (0: None, 1: AT Card, 2: RollX): ", valid_range=range(0, 3)),
+        CMD_S3_DEVICE_TYPE_CONFIG: lambda: get_validated_input(
+            "Enter S3 Device Type (0: None, 1: AT Card, 2: RollX): ", valid_range=range(0, 3)),
+        CMD_S4_DEVICE_TYPE_CONFIG: lambda: get_validated_input(
+            "Enter S4 Device Type (0: None, 1: AT Card, 2: RollX): ", valid_range=range(0, 3)),
+        # Tag is sent as 4 ASCII DECIMAL digits (firmware parses digit-by-digit), not hex.
+        CMD_DIVERTX_TAG_CONFIG: lambda: f"{get_validated_input('Enter Divert-X Tag Number (1 : 9999): ', valid_range=range(1, 10000)):04d}",
     }
 
     cmd_descriptions = {
@@ -2571,6 +2819,19 @@ def main():
         CMD_S4_ALT_OUT_DIR_CONFIG: "S4 Alt Out Direction",
         CMD_FORCE_DIV_TIMEOUT_CONFIG: "Force Diversion Timeout",
         CMD_FORCE_DIV_ENABLE_CONFIG: "Force Diversion Enable",
+        CMD_S1_INPUT_RATIO_CONFIG: "S1 Input Ratio",
+        CMD_S2_INPUT_RATIO_CONFIG: "S2 Input Ratio",
+        CMD_S3_INPUT_RATIO_CONFIG: "S3 Input Ratio",
+        CMD_S4_INPUT_RATIO_CONFIG: "S4 Input Ratio",
+        CMD_S1_INRATIO_TIMER_CONFIG: "S1 In-Ratio Timer",
+        CMD_S2_INRATIO_TIMER_CONFIG: "S2 In-Ratio Timer",
+        CMD_S3_INRATIO_TIMER_CONFIG: "S3 In-Ratio Timer",
+        CMD_S4_INRATIO_TIMER_CONFIG: "S4 In-Ratio Timer",
+        CMD_S1_DEVICE_TYPE_CONFIG: "S1 Device Type",
+        CMD_S2_DEVICE_TYPE_CONFIG: "S2 Device Type",
+        CMD_S3_DEVICE_TYPE_CONFIG: "S3 Device Type",
+        CMD_S4_DEVICE_TYPE_CONFIG: "S4 Device Type",
+        CMD_DIVERTX_TAG_CONFIG: "Divert-X Tag Number",
     }
 
     # === Motor Parameter Handlers ===
@@ -2732,7 +2993,7 @@ def main():
             _print_menu(connected_to=f"{ip}:{port}")
 
             try:
-                selection = int(input(Fore.WHITE + Style.BRIGHT + "\n  ❯ Select option: " + Style.RESET_ALL))
+                selection = int(input(Fore.CYAN + Style.BRIGHT + "\n  ❯  Select option  " + Fore.WHITE + Style.DIM + "›  " + Style.RESET_ALL))
                 
                 # Handle the new configuration from file option
                 if selection == SELECTION_CONFIGURE_WITH_FILE:
@@ -2821,6 +3082,19 @@ def main():
                 print(Fore.GREEN + "66. Force Diversion Timeout" + Style.RESET_ALL)
                 print(Fore.GREEN + "67. Force Diversion Enable" + Style.RESET_ALL)
                 print(Fore.GREEN + "56. Enable Tote Tracking" + Style.RESET_ALL)
+                print(Fore.GREEN + "68. S1 Input Ratio" + Style.RESET_ALL)
+                print(Fore.GREEN + "69. S2 Input Ratio" + Style.RESET_ALL)
+                print(Fore.GREEN + "70. S3 Input Ratio" + Style.RESET_ALL)
+                print(Fore.GREEN + "71. S4 Input Ratio" + Style.RESET_ALL)
+                print(Fore.GREEN + "72. S1 In-Ratio Timer" + Style.RESET_ALL)
+                print(Fore.GREEN + "73. S2 In-Ratio Timer" + Style.RESET_ALL)
+                print(Fore.GREEN + "74. S3 In-Ratio Timer" + Style.RESET_ALL)
+                print(Fore.GREEN + "75. S4 In-Ratio Timer" + Style.RESET_ALL)
+                print(Fore.GREEN + "76. S1 Device Type" + Style.RESET_ALL)
+                print(Fore.GREEN + "77. S2 Device Type" + Style.RESET_ALL)
+                print(Fore.GREEN + "78. S3 Device Type" + Style.RESET_ALL)
+                print(Fore.GREEN + "79. S4 Device Type" + Style.RESET_ALL)
+                print(Fore.GREEN + "81. Divert-X Tag Number" + Style.RESET_ALL)
 
                 cmd_type = int(input(Fore.CYAN + "Enter Config Command (e.g., 1 for In/Out): " + Style.RESET_ALL))
                 param_list = None
@@ -2901,6 +3175,28 @@ def main():
                     CMD_SET_REQUEST_TOPIC: "Set Request Topic",
                     CMD_SET_RESPONSE_TOPIC: "Set Response Topic",
                     CMD_ENABLE_TOTE_TRACKING: "Enable Tote Tracking",
+                    CMD_ETHERNET_LOG_PORT: "Ethernet Log Port",
+                    CMD_SET_SCADA_REQUEST_TOPIC: "Set SCADA Request Topic",
+                    CMD_SET_SCADA_RESPONSE_TOPIC: "Set SCADA Response Topic",
+                    CMD_S1_ALT_OUT_DIR_CONFIG: "S1 Alt Out Direction",
+                    CMD_S2_ALT_OUT_DIR_CONFIG: "S2 Alt Out Direction",
+                    CMD_S3_ALT_OUT_DIR_CONFIG: "S3 Alt Out Direction",
+                    CMD_S4_ALT_OUT_DIR_CONFIG: "S4 Alt Out Direction",
+                    CMD_FORCE_DIV_TIMEOUT_CONFIG: "Force Diversion Timeout",
+                    CMD_FORCE_DIV_ENABLE_CONFIG: "Force Diversion Enable",
+                    CMD_S1_INPUT_RATIO_CONFIG: "S1 Input Ratio",
+                    CMD_S2_INPUT_RATIO_CONFIG: "S2 Input Ratio",
+                    CMD_S3_INPUT_RATIO_CONFIG: "S3 Input Ratio",
+                    CMD_S4_INPUT_RATIO_CONFIG: "S4 Input Ratio",
+                    CMD_S1_INRATIO_TIMER_CONFIG: "S1 In-Ratio Timer",
+                    CMD_S2_INRATIO_TIMER_CONFIG: "S2 In-Ratio Timer",
+                    CMD_S3_INRATIO_TIMER_CONFIG: "S3 In-Ratio Timer",
+                    CMD_S4_INRATIO_TIMER_CONFIG: "S4 In-Ratio Timer",
+                    CMD_S1_DEVICE_TYPE_CONFIG: "S1 Device Type",
+                    CMD_S2_DEVICE_TYPE_CONFIG: "S2 Device Type",
+                    CMD_S3_DEVICE_TYPE_CONFIG: "S3 Device Type",
+                    CMD_S4_DEVICE_TYPE_CONFIG: "S4 Device Type",
+                    CMD_DIVERTX_TAG_CONFIG: "Divert-X Tag Number",
                 }
 
                 for cmd_type, handler in cmd_handlers.items():
@@ -2942,12 +3238,12 @@ def main():
 
                     # Wait for a response
                     sock.settimeout(5)  # Set timeout to 5 seconds
-                    response = sock.recv(1024).decode("utf-8").strip()
+                    response = sock.recv(1024).decode("utf-8", errors="replace").strip()
 
                     # Parse the response
                     try:
                         response_data = json.loads(response)
-                        ip = response_data.get("IP", "Unknown IP")
+                        _device_ip = response_data.get("IP", "Unknown IP")                        
                         system_code = response_data.get("SYSTEM_CODE", "Unknown SYSTEM_CODE")
                         parse_system_code(system_code)
                     except json.JSONDecodeError:
@@ -2975,12 +3271,12 @@ def main():
 
                             # Wait for a response
                             sock.settimeout(5)  # Set timeout to 5 seconds
-                            response = sock.recv(1024).decode("utf-8").strip()
+                            response = sock.recv(1024).decode("utf-8", errors="replace").strip()
 
                             # Parse the response
                             try:
                                 response_data = json.loads(response)
-                                ip = response_data.get("IP", "Unknown IP")
+                                _device_ip = response_data.get("IP", "Unknown IP")                                
                                 system_code = response_data.get("SYSTEM_CODE", "Unknown SYSTEM_CODE")
                                 parse_system_code(system_code)
                             except json.JSONDecodeError:
@@ -2988,6 +3284,25 @@ def main():
 
                     except socket.timeout:
                         print(Fore.RED + f"[x] No response received for {description}. The server might be busy or unresponsive." + Style.RESET_ALL)
+                    except Exception as e:
+                        print(Fore.RED + f"[x] Error while processing {description}: {e}" + Style.RESET_ALL)
+                # --- check-only params (read-only, so not in cmd_descriptions) ---
+                for cmd_type, description in [(CMD_FW_VERSION_CONFIG, "Firmware Version"),
+                                             (CMD_POP_CTRL_DEVICE_TYPE_CONFIG, "Pop-Up Control Device Type")]:
+                    try:
+                        print(Fore.GREEN + f"[?] Checking {description}..." + Style.RESET_ALL)
+                        command = generate_command_with_flexibility(0, 0, None, cmd_type, decesion_type)
+                        send_can_command(sock, command)
+                        sock.settimeout(5)
+                        response = sock.recv(1024).decode("utf-8", errors="replace").strip()
+                        try:
+                            response_data = json.loads(response)
+                            system_code = response_data.get("SYSTEM_CODE", "Unknown SYSTEM_CODE")
+                            parse_system_code(system_code)
+                        except json.JSONDecodeError:
+                            print(Fore.RED + f"[x] Failed to parse JSON response for {description}." + Style.RESET_ALL)
+                    except socket.timeout:
+                        print(Fore.RED + f"[x] No response received for {description}." + Style.RESET_ALL)
                     except Exception as e:
                         print(Fore.RED + f"[x] Error while processing {description}: {e}" + Style.RESET_ALL)
                 _done("All parameters checked")
@@ -3015,12 +3330,12 @@ def main():
 
                         # Wait for a response
                         sock.settimeout(5)  # Set timeout to 5 seconds
-                        response = sock.recv(1024).decode("utf-8").strip()
+                        response = sock.recv(1024).decode("utf-8", errors="replace").strip()
                         print(Fore.GREEN + f"[?] Received response: {response}" + Style.RESET_ALL)
                         # Parse the response
                         try:
                             response_data = json.loads(response)
-                            ip = response_data.get("IP", "Unknown IP")
+                            _device_ip = response_data.get("IP", "Unknown IP")                            
                             system_code = response_data.get("SYSTEM_CODE", "Unknown SYSTEM_CODE")
                             parse_system_code(system_code)
                         except json.JSONDecodeError:
@@ -3105,7 +3420,7 @@ def main():
                         command = generate_command_with_flexibility(conveyor_side, motor_type, None, cmd_type, decesion_type)
                         send_can_command(sock, command)
                         sock.settimeout(5)
-                        response = sock.recv(1024).decode("utf-8").strip()
+                        response = sock.recv(1024).decode("utf-8", errors="replace").strip()
                         try:
                             response_data = json.loads(response)
                             system_code = response_data.get("SYSTEM_CODE", "Unknown")
@@ -3132,7 +3447,7 @@ def main():
                             command = generate_command_with_flexibility(conveyor_side, motor_type, None, cmd_type, decesion_type)
                             send_can_command(sock, command)
                             sock.settimeout(5)
-                            response = sock.recv(1024).decode("utf-8").strip()
+                            response = sock.recv(1024).decode("utf-8", errors="replace").strip()
                             try:
                                 response_data = json.loads(response)
                                 system_code = response_data.get("SYSTEM_CODE", "Unknown")
@@ -3197,7 +3512,7 @@ def main():
                     command = generate_command_with_flexibility(conveyor_side, card_id, None, cmd_type, decesion_type)
                     send_can_command(sock, command)
                     sock.settimeout(5)  # Set timeout to 5 seconds
-                    response = sock.recv(1024).decode("utf-8").strip()
+                    response = sock.recv(1024).decode("utf-8", errors="replace").strip()
                     try:
                         response_data = json.loads(response)
                         system_code = response_data.get("SYSTEM_CODE", "Unknown")
@@ -3223,7 +3538,7 @@ def main():
                         command = generate_command_with_flexibility(conveyor_side, card_id, None, cmd_type, decesion_type)
                         send_can_command(sock, command)
                         sock.settimeout(5)  # Set timeout to 5 seconds
-                        response = sock.recv(1024).decode("utf-8").strip()
+                        response = sock.recv(1024).decode("utf-8", errors="replace").strip()
                         try:
                             response_data = json.loads(response)
                             system_code = response_data.get("SYSTEM_CODE", "Unknown")
@@ -3235,6 +3550,51 @@ def main():
                         print(Fore.RED + f"[x] Error while checking {description}: {e}" + Style.RESET_ALL)
                 _done("All conveyor card parameters checked")
                 _pause()
+            elif selection == SELECTION_SET_DIVERT_X_MOTOR_HEALTH_CHECK:
+                decesion_type = CMD_TYPE_HEALTH_CHECK
+                print(Fore.YELLOW + "\n[?] Divert-X Motor Health Check..." + Style.RESET_ALL)
+                try:
+                    # conveyor_side = 5 targets the Divert-X motor stack
+                    command = generate_command_with_flexibility(5, 0, None, CMD_CHECK_DIVERT_X_ERROR, decesion_type)
+                    send_can_command(sock, command)
+                    sock.settimeout(5)
+                    response = sock.recv(1024).decode("utf-8", errors="replace").strip()
+                    try:
+                        response_data = json.loads(response)
+                        system_code = response_data.get("SYSTEM_CODE", "Unknown SYSTEM_CODE")
+                        parse_system_code(system_code)
+                    except json.JSONDecodeError:
+                        print(Fore.RED + "[x] Failed to parse JSON response." + Style.RESET_ALL)
+                except socket.timeout:
+                    print(Fore.RED + "[x] No response received. The device might be busy or unresponsive." + Style.RESET_ALL)
+                except Exception as e:
+                    print(Fore.RED + f"[x] Error while receiving response: {e}" + Style.RESET_ALL)
+                _done("Motor health check complete")
+                _pause()
+
+            elif selection == SELECTION_CONVEYOR_CARD_HEALTH_CHECK:
+                decesion_type = CMD_TYPE_HEALTH_CHECK
+                print(Fore.YELLOW + "\n[?] Conveyor Card Health Check..." + Style.RESET_ALL)
+                conveyor_side = get_validated_input("Enter Conveyor Side (1: S1, 2: S2, 3: S3, 4: S4): ", range(1, 5))
+                card_id = get_validated_input("Enter Card ID (Note: 255 for all cards): ", range(1, 256))
+                try:
+                    command = generate_command_with_flexibility(conveyor_side, card_id, None, CMD_CHECK_DIVERT_X_ERROR, decesion_type)
+                    send_can_command(sock, command)
+                    sock.settimeout(5)
+                    response = sock.recv(1024).decode("utf-8", errors="replace").strip()
+                    try:
+                        response_data = json.loads(response)
+                        system_code = response_data.get("SYSTEM_CODE", "Unknown SYSTEM_CODE")
+                        parse_system_code(system_code)
+                    except json.JSONDecodeError:
+                        print(Fore.RED + "[x] Failed to parse JSON response." + Style.RESET_ALL)
+                except socket.timeout:
+                    print(Fore.RED + "[x] No response received. The device might be busy or unresponsive." + Style.RESET_ALL)
+                except Exception as e:
+                    print(Fore.RED + f"[x] Error while receiving response: {e}" + Style.RESET_ALL)
+                _done("Conveyor card health check complete")
+                _pause()
+
             elif selection == SELECTION_EXIT:
                 _rule("─", Fore.CYAN)
                 print(Fore.GREEN + "  [✓] Session ended. Goodbye." + Style.RESET_ALL)
